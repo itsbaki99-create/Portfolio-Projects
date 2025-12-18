@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Level Up - Habit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+* {margin:0;padding:0;box-sizing:border-box;font-family:'Inter', Arial, sans-serif;}
+body {display:flex;height:100vh;background:#0f0f23;color:#fff;font-size:16px;overflow:hidden;}
+
+/* Sidebar - Fixed Collapse Behavior */
+.sidebar {width:280px;background:linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);padding:25px;display:flex;flex-direction:column;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);position:relative;box-shadow:4px 0 20px rgba(0,0,0,0.3);}
+.sidebar.collapsed {width:80px;padding:25px 15px;}
+.sidebar-logo {display:flex;align-items:center;gap:12px;margin-bottom:35px;transition:all 0.3s ease;}
+.logo-container {display:flex;align-items:center;gap:12px;}
+.modern-shield {width:44px;height:44px;fill:none;stroke:#00ff88;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+.logo-text {font-family:'Orbitron', sans-serif;font-weight:700;color:#00ff88;letter-spacing:3px;font-size:28px;text-shadow:0 0 10px rgba(0,255,136,0.5);white-space:nowrap;}
+.sidebar.collapsed .logo-text {opacity:0;visibility:hidden;transform:translateX(-20px);}
+.sidebar.collapsed .logo-container {justify-content:center;gap:0;}
+.menu-item {display:flex;align-items:center;font-size:15px;padding:14px 18px;margin-bottom:8px;border-radius:12px;cursor:pointer;transition:all 0.3s;gap:14px;position:relative;overflow:hidden;}
+.menu-item::before {content:'';position:absolute;left:0;top:0;width:4px;height:100%;background:linear-gradient(180deg,#00ff88,#4ade80);transform:scaleY(0);transition:transform 0.3s;}
+.menu-item:hover::before,.menu-item.active::before {transform:scaleY(1);}
+.menu-item svg {width:22px;height:22px;fill:none;stroke:#e2e8f0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+.menu-item:hover {background:rgba(255,255,255,0.1);transform:translateX(4px);}
+.menu-item.active {background:linear-gradient(135deg,rgba(0,255,136,0.2),rgba(74,222,128,0.2));}
+.sidebar.collapsed .menu-item span {display:none;}
+.toggle-btn {margin-top:auto;display:flex;justify-content:center;align-items:center;width:48px;height:48px;background:linear-gradient(135deg,#3a3a3c,#4a4a4d);border-radius:12px;cursor:pointer;transition:all 0.3s;margin-bottom:20px;}
+.toggle-btn:hover {background:linear-gradient(135deg,#565656,#6a6a6d);transform:rotate(90deg);}
+.bar {width:20px;height:2px;background:#fff;border-radius:2px;position:relative;transition:all 0.3s;}
+.bar::before,.bar::after{content:'';position:absolute;width:20px;height:2px;background:#fff;border-radius:2px;transition:all 0.3s;}
+.bar::before{top:-6px;}.bar::after{bottom:-6px;}
+.sidebar.collapsed .bar{background:transparent;}
+.sidebar.collapsed .bar::before{transform:rotate(45deg) translate(5px,5px);}
+.sidebar.collapsed .bar::after{transform:rotate(-45deg) translate(5px,-5px);}
+
+/* Main Content */
+.main {flex:1;background:rgba(15,15,35,0.95);padding:30px;color:#fff;display:flex;flex-direction:column;gap:25px;overflow-y:auto;backdrop-filter:blur(20px);}
+.page-title {font-size:28px;font-weight:600;background:linear-gradient(135deg,#00ff88,#4ade80);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:10px;}
+
+/* Dashboard */
+.dashboard-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:25px;}
+.dashboard-card {background:linear-gradient(145deg,rgba(26,26,46,0.9),rgba(22,33,62,0.8));border-radius:20px;padding:25px;display:flex;flex-direction:column;justify-content:center;align-items:center;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);cursor:pointer;gap:15px;border:1px solid rgba(0,255,136,0.2);backdrop-filter:blur(15px);}
+.dashboard-card:hover {transform:translateY(-10px) scale(1.02);background:linear-gradient(145deg,rgba(58,58,86,0.9),rgba(86,86,110,0.8));box-shadow:0 20px 40px rgba(0,0,0,0.4);border-color:#00ff88;}
+.dashboard-card svg {width:36px;height:36px;fill:none;stroke:#00ff88;stroke-width:2;}
+.dashboard-card h3 {font-size:18px;font-weight:600;margin:0;}
+.dashboard-card p {font-size:14px;color:rgba(255,255,255,0.85);text-align:center;}
+
+/* Forms */
+.habit-form,.task-form {display:flex;gap:12px;margin-bottom:25px;background:rgba(26,26,46,0.8);padding:20px;border-radius:16px;backdrop-filter:blur(15px);border:1px solid rgba(0,255,136,0.2);}
+.habit-form input,.task-form input {flex:1;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);font-size:15px;background:rgba(15,15,35,0.8);color:#fff;transition:all 0.3s;}
+.habit-form input::placeholder,.task-form input::placeholder {color:rgba(255,255,255,0.5);}
+.habit-form input:focus,.task-form input:focus {outline:none;border-color:#00ff88;box-shadow:0 0 0 3px rgba(0,255,136,0.2);}
+.habit-form button,.task-form button {padding:16px 24px;border:none;border-radius:12px;background:linear-gradient(135deg,#00ff88,#4ade80);color:#000;font-weight:600;cursor:pointer;transition:all 0.3s;font-size:15px;}
+.habit-form button:hover,.task-form button:hover {transform:translateY(-2px);box-shadow:0 10px 20px rgba(0,255,136,0.4);}
+
+/* IMPROVED Habit & Task Items */
+.habit-item,.task-item {display:flex;justify-content:space-between;align-items:center;background:rgba(26,26,46,0.9);padding:18px;border-radius:16px;margin-bottom:14px;gap:20px;transition:all 0.3s;border:1px solid rgba(255,255,255,0.1);}
+.habit-item:hover,.task-item:hover {background:rgba(22,33,62,0.95);transform:translateX(6px);box-shadow:0 8px 25px rgba(0,0,0,0.3);}
+
+/* SUPERCHARGED Streak & Progress */
+.habit-progress-container {display:flex;flex-direction:column;gap:10px;width:220px;}
+.streak-display {display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;}
+.streak-flame {font-size:24px;animation:flame-flicker 1.5s infinite ease-in-out;}
+@keyframes flame-flicker {0%,100%{transform:scale(1) rotate(-3deg);opacity:0.9;}25%{transform:scale(1.05) rotate(1deg);}50%{transform:scale(1.15) rotate(-1deg);opacity:1;}75%{transform:scale(1.05) rotate(2deg);}}
+.streak-counter {background:linear-gradient(135deg,#ffd700,#ffed4a,#ffd700);color:#000;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(255,215,0,0.5),inset 0 2px 4px rgba(255,255,255,0.3);}
+.progress-section {display:flex;align-items:center;gap:14px;}
+.progress-label {font-size:14px;color:rgba(255,255,255,0.95);min-width:65px;font-weight:500;}
+.progress-bar {flex:1;height:16px;background:linear-gradient(90deg,rgba(40,40,40,0.8),rgba(60,60,60,0.4));border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,0.2);position:relative;box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);}
+.progress-fill {height:100%;border-radius:10px;transition:all 1s cubic-bezier(0.4,0,0.2,1);position:relative;overflow:hidden;box-shadow:0 0 20px currentColor;}
+.progress-fill::after {content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(90deg,transparent,transparent,rgba(255,255,255,0.6),transparent,transparent);animation:shimmer 1.8s infinite;}
+@keyframes shimmer {0%{transform:translateX(-100%);}100%{transform:translateX(100%);}}
+.progress-fill.green {background:linear-gradient(90deg,#00ff88 0%,#4ade80 50%,#00ff88 100%);box-shadow:0 0 25px #00ff88;}
+.progress-fill.yellow {background:linear-gradient(90deg,#ffd700 0%,#ffed4a 50%,#ffd700 100%);box-shadow:0 0 25px #ffd700;}
+.progress-fill.red {background:linear-gradient(90deg,#ff6b6b 0%,#ff8e8e 50%,#ff6b6b 100%);box-shadow:0 0 25px #ff6b6b;}
+
+/* PREMIUM Buttons */
+.btn-complete {width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#00ff88,#4ade80);color:#000;font-weight:800;border:none;cursor:pointer;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);margin-right:10px;font-size:18px;box-shadow:0 4px 15px rgba(0,255,136,0.4);}
+.btn-complete:hover:not(:disabled) {transform:scale(1.15) rotate(180deg);box-shadow:0 12px 30px rgba(0,255,136,0.6);}
+.btn-complete:active:not(:disabled) {transform:scale(1.05) rotate(360deg);}
+.btn-complete:disabled {background:#666;color:#999;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn-delete {width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#ff6b6b,#ff8e8e);color:#fff;border:none;cursor:pointer;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);font-size:18px;font-weight:700;box-shadow:0 4px 15px rgba(255,107,107,0.4);}
+.btn-delete:hover {transform:scale(1.15) rotate(-180deg);box-shadow:0 12px 30px rgba(255,107,107,0.6);}
+.btn-delete:active {transform:scale(1.05) rotate(-360deg);}
+
+/* Profile Stats */
+.profile-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;}
+.stat-card {background:linear-gradient(145deg,rgba(26,26,46,0.9),rgba(22,33,62,0.8));border-radius:16px;padding:25px;text-align:center;border:1px solid rgba(0,255,136,0.2);}
+.stat-number {font-family:'Orbitron', sans-serif;font-size:36px;font-weight:700;background:linear-gradient(135deg,#00ff88,#4ade80);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.stat-label {font-size:14px;color:rgba(255,255,255,0.85);margin-top:8px;}
+
+/* Charts */
+.chart-container {background:rgba(26,26,46,0.9);border-radius:20px;padding:25px;border:1px solid rgba(0,255,136,0.2);}
+canvas {max-height:300px;background:rgba(15,15,35,0.8);border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-container">
+      <svg class="modern-shield" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+        <path d="M32 2 L54 12 L54 38 C54 48 42 60 32 60 C22 60 10 48 10 38 L10 12 Z" stroke="#00ff88" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+        <line x1="32" y1="2" x2="32" y2="60" stroke="#00ff88" stroke-width="2.5"/>
+      </svg>
+      <h2 class="logo-text">Level Up</h2>
+    </div>
+  </div>
+
+  <div class="menu-item active" data-section="dashboard">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7" height="7"/>
+      <rect x="14" y="3" width="7" height="7"/>
+      <rect x="3" y="14" width="7" height="7"/>
+      <rect x="14" y="14" width="7" height="7"/>
+    </svg>
+    <span>Dashboard</span>
+  </div>
+  
+  <div class="menu-item" data-section="habits">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <path d="M9 11l3 3L22 4"/>
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+    </svg>
+    <span>Habits</span>
+  </div>
+  
+  <div class="menu-item" data-section="tasks">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <path d="M9 11H7v2h2v-2zm0-4H7v2h2V7zm4 0h-2v2h2V7zm0 4h-2v2h2v-2zm4-4h-2v2h2V7zm0 4h-2v2h2v-2z"/>
+      <path d="M19 3H5a2 2 0 0 0-2 2v14l4-4h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/>
+    </svg>
+    <span>Tasks</span>
+  </div>
+  
+  <div class="menu-item" data-section="analytics">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <line x1="18" y1="20" x2="18" y2="10"/>
+      <line x1="12" y1="20" x2="12" y2="4"/>
+      <line x1="6" y1="20" x2="6" y2="14"/>
+    </svg>
+    <span>Analytics</span>
+  </div>
+  
+  <div class="menu-item" data-section="profile">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <circle cx="12" cy="7" r="4"/>
+      <path d="M5.5 21c1.5-4 11-4 13 0"/>
+    </svg>
+    <span>Profile</span>
+  </div>
+
+  <div class="toggle-btn" id="toggleBtn"><div class="bar"></div></div>
+</div>
+
+<div class="main" id="mainContent">
+  <h1 class="page-title">🏆 Dashboard</h1>
+  <div class="dashboard-grid">
+    <div class="dashboard-card" data-section="habits">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <path d="M9 11l3 3L22 4"/>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+      </svg>
+      <h3>Daily Habits</h3><p>Build unbreakable streaks</p>
+    </div>
+    <div class="dashboard-card" data-section="tasks">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <path d="M9 11H7v2h2v-2zm0-4H7v2h2V7zm4 0h-2v2h2V7zm0 4h-2v2h2v-2zm4-4h-2v2h2V7zm0 4h-2v2h2v-2z"/>
+        <path d="M19 3H5a2 2 0 0 0-2 2v14l4-4h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/>
+      </svg>
+      <h3>Quest Tasks</h3><p>Complete epic quests</p>
+    </div>
+    <div class="dashboard-card" data-section="analytics">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <line x1="18" y1="20" x2="18" y2="10"/>
+        <line x1="12" y1="20" x2="12" y2="4"/>
+        <line x1="6" y1="20" x2="6" y2="14"/>
+      </svg>
+      <h3>Battle Stats</h3><p>Track your progress</p>
+    </div>
+    <div class="dashboard-card" data-section="profile">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="4"/>
+        <path d="M5.5 21c1.5-4 11-4 13 0"/>
+      </svg>
+      <h3>Profile Stats</h3><p>View your progress</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// Global state - FIXED scope issues
+let stats = JSON.parse(localStorage.getItem('stats')) || {
+  totalHabitsCompleted: 0,
+  totalTasksCompleted: 0,
+  longestStreak: 0
+};
+let currentHabits = [];
+let currentTasks = [];
+
+// Elements
+const sidebar = document.getElementById('sidebar');
+const toggleBtn = document.getElementById('toggleBtn');
+const menuItems = document.querySelectorAll('.menu-item');
+const mainContent = document.getElementById('mainContent');
+
+toggleBtn.addEventListener('click', () => {
+  sidebar.classList.toggle('collapsed');
+});
+
+function loadSection(section) {
+  menuItems.forEach(i => i.classList.remove('active'));
+  const activeMenu = document.querySelector(`.menu-item[data-section="${section}"]`);
+  if (activeMenu) activeMenu.classList.add('active');
+
+  if (section === 'dashboard') {
+    mainContent.innerHTML = `
+      <h1 class="page-title">🏆 Dashboard</h1>
+      <div class="dashboard-grid">
+        <div class="dashboard-card" data-section="habits">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <h3>Daily Habits</h3><p>Build unbreakable streaks</p>
+        </div>
+        <div class="dashboard-card" data-section="tasks">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm0-4H7v2h2V7zm4 0h-2v2h2V7zm0 4h-2v2h2v-2zm4-4h-2v2h2V7zm0 4h-2v2h2v-2z"/><path d="M19 3H5a2 2 0 0 0-2 2v14l4-4h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>
+          <h3>Quest Tasks</h3><p>Complete epic quests</p>
+        </div>
+        <div class="dashboard-card" data-section="analytics">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <h3>Battle Stats</h3><p>Track your progress</p>
+        </div>
+        <div class="dashboard-card" data-section="profile">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5.5 21c1.5-4 11-4 13 0"/></svg>
+          <h3>Profile Stats</h3><p>View your progress</p>
+        </div>
+      </div>
+    `;
+    initCardClicks();
+  } else if (section === 'habits') {
+    mainContent.innerHTML = `
+      <h1 class="page-title">⚡ Daily Habits</h1>
+      <form class="habit-form" id="habitForm">
+        <input type="text" id="habitInput" placeholder="e.g. 50 pushups, 5km run..." required>
+        <button type="submit">➕ Add Habit</button>
+      </form>
+      <div id="habitList"></div>
+    `;
+    loadHabits();
+  } else if (section === 'tasks') {
+    mainContent.innerHTML = `
+      <h1 class="page-title">⚔️ Quest Tasks</h1>
+      <form class="task-form" id="taskForm">
+        <input type="text" id="taskInput" placeholder="e.g. Code 1 hour, Read 30min..." required>
+        <button type="submit">➕ Add Quest</button>
+      </form>
+      <div id="taskList"></div>
+    `;
+    loadTasks();
+  } else if (section === 'analytics') {
+    mainContent.innerHTML = `
+      <h1 class="page-title">📊 Battle Analytics</h1>
+      <div class="chart-container">
+        <h3 style="margin-bottom:15px;">Habit Progress 🔥</h3>
+        <canvas id="chartHabits" height="250"></canvas>
+      </div>
+      <div class="chart-container">
+        <h3 style="margin-bottom:15px;">Task Completion ⚡</h3>
+        <canvas id="chartTasks" height="250"></canvas>
+      </div>
+    `;
+    loadAnalytics();
+  } else if (section === 'profile') {
+    mainContent.innerHTML = `
+      <h1 class="page-title">📈 Profile Stats</h1>
+      <div class="profile-stats">
+        <div class="stat-card">
+          <div class="stat-number" id="profileHabits">${stats.totalHabitsCompleted}</div>
+          <div class="stat-label">Habits Completed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="profileTasks">${stats.totalTasksCompleted}</div>
+          <div class="stat-label">Tasks Completed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="profileStreak">${stats.longestStreak}</div>
+          <div class="stat-label">Longest Streak</div>
+        </div>
+      </div>
+    `;
+    updateProfileStats();
+  }
+}
+
+function initCardClicks() {
+  document.querySelectorAll('.dashboard-card').forEach(card => {
+    card.addEventListener('click', () => loadSection(card.dataset.section));
+  });
+}
+
+menuItems.forEach(item => item.addEventListener('click', () => loadSection(item.dataset.section)));
+
+// FIXED Habits - Global scope
+function loadHabits() {
+  const habitForm = document.getElementById('habitForm');
+  const habitInput = document.getElementById('habitInput');
+  const habitList = document.getElementById('habitList');
+  
+  currentHabits = JSON.parse(localStorage.getItem('habits')) || [];
+
+  function renderHabits() {
+    habitList.innerHTML = '';
+    const today = new Date().toDateString();
+    
+    currentHabits.forEach((habit, i) => {
+      // Reset daily progress
+      if (habit.lastCompleted !== today && habit.completed > 0) {
+        habit.completed = 0;
+      }
+      
+      const div = document.createElement('div');
+      div.className = 'habit-item';
+      const progress = habit.completed || 0;
+      const streak = habit.streak || 0;
+      const progressClass = progress >= 100 ? 'green' : progress >= 50 ? 'yellow' : 'red';
+      
+      div.innerHTML = `
+        <div>
+          <div style="font-weight:600;margin-bottom:6px;font-size:16px;">${habit.name}</div>
+          <div class="habit-progress-container">
+            <div class="streak-display">
+              <span class="streak-flame">🔥</span>
+              <span class="streak-counter">${streak}</span>
+            </div>
+            <div class="progress-section">
+              <span class="progress-label">${progress}%</span>
+              <div class="progress-bar">
+                <div class="progress-fill ${progressClass}" style="width:${progress}%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn-complete" onclick="completeHabit(${i})" ${habit.lastCompleted === today ? 'disabled' : ''} title="${habit.lastCompleted === today ? 'Completed today!' : 'Complete Habit'}">✓</button>
+          <button class="btn-delete" onclick="deleteHabit(${i})" title="Delete">✕</button>
+        </div>
+      `;
+      habitList.appendChild(div);
+      
+      if (streak > stats.longestStreak) {
+        stats.longestStreak = streak;
+        localStorage.setItem('stats', JSON.stringify(stats));
+      }
+    });
+  }
+
+  window.completeHabit = function(i) {
+    const today = new Date().toDateString();
+    if (currentHabits[i].lastCompleted === today) {
+      alert('✅ Already completed today! Keep the streak tomorrow!');
+      return;
+    }
+    
+    currentHabits[i].completed = Math.min(100, (currentHabits[i].completed || 0) + 25);
+    currentHabits[i].lastCompleted = today;
+    currentHabits[i].streak = (currentHabits[i].streak || 0) + 1;
+    
+    stats.totalHabitsCompleted++;
+    localStorage.setItem('habits', JSON.stringify(currentHabits));
+    localStorage.setItem('stats', JSON.stringify(stats));
+    
+    renderHabits();
+  };
+
+  window.deleteHabit = function(i) {
+    currentHabits.splice(i, 1);
+    localStorage.setItem('habits', JSON.stringify(currentHabits));
+    renderHabits();
+  };
+
+  habitForm.addEventListener('submit', e => {
+    e.preventDefault();
+    if (habitInput.value.trim()) {
+      currentHabits.push({ 
+        name: habitInput.value.trim(), 
+        completed: 0, 
+        streak: 0, 
+        lastCompleted: null 
+      });
+      localStorage.setItem('habits', JSON.stringify(currentHabits));
+      habitInput.value = '';
+      renderHabits();
+    }
+  });
+
+  renderHabits();
+}
+
+// FIXED Tasks - Global scope
+function loadTasks() {
+  const taskForm = document.getElementById('taskForm');
+  const taskInput = document.getElementById('taskInput');
+  const taskList = document.getElementById('taskList');
+  
+  currentTasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+    currentTasks.forEach((task, i) => {
+      const div = document.createElement('div');
+      div.className = 'task-item';
+      
+      div.innerHTML = `
+        <div style="flex:1;">
+          <span style="font-weight:600;font-size:16px;">${task.name}</span>
+          ${task.completed ? '<span style="color:#00ff88;margin-left:8px;">✅</span>' : ''}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <div class="progress-bar" style="width:80px;height:12px;"><div class="progress-fill ${task.completed ? 'green' : 'red'}" style="width:${task.completed ? 100 : 0}%"></div></div>
+          <button class="btn-complete" onclick="completeTask(${i})" ${task.completed ? 'disabled' : ''} title="${task.completed ? 'Completed!' : 'Complete Task'}">✓</button>
+          <button class="btn-delete" onclick="deleteTask(${i})" title="Delete">✕</button>
+        </div>
+      `;
+      taskList.appendChild(div);
+    });
+  }
+
+  window.completeTask = function(i) {
+    if (currentTasks[i].completed) return;
+    currentTasks[i].completed = true;
+    currentTasks[i].completedDate = new Date().toDateString();
+    
+    stats.totalTasksCompleted++;
+    localStorage.setItem('tasks', JSON.stringify(currentTasks));
+    localStorage.setItem('stats', JSON.stringify(stats));
+    
+    renderTasks();
+  };
+
+  window.deleteTask = function(i) {
+    currentTasks.splice(i, 1);
+    localStorage.setItem('tasks', JSON.stringify(currentTasks));
+    renderTasks();
+  };
+
+  taskForm.addEventListener('submit', e => {
+    e.preventDefault();
+    if (taskInput.value.trim()) {
+      currentTasks.push({ 
+        name: taskInput.value.trim(), 
+        completed: false, 
+        completedDate: null 
+      });
+      localStorage.setItem('tasks', JSON.stringify(currentTasks));
+      taskInput.value = '';
+      renderTasks();
+    }
+  });
+
+  renderTasks();
+}
+
+// Analytics
+function loadAnalytics() {
+  const habits = JSON.parse(localStorage.getItem('habits')) || [];
+  const tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+  const ctxH = document.getElementById('chartHabits')?.getContext('2d');
+  if (ctxH) {
+    new Chart(ctxH, {
+      type: 'bar',
+      data: {
+        labels: habits.slice(0, 8).map(h => h.name.length > 15 ? h.name.slice(0, 15) + '...' : h.name),
+        datasets: [{
+          label: 'Completion %',
+          data: habits.slice(0, 8).map(h => h.completed || 0),
+          backgroundColor: 'rgba(0, 255, 136, 0.8)',
+          borderColor: '#00ff88',
+          borderWidth: 2,
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#fff' } },
+          x: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#fff', maxRotation: 45 } }
+        },
+        plugins: { legend: { labels: { color: '#fff' } } }
+      }
+    });
+  }
+
+  const ctxT = document.getElementById('chartTasks')?.getContext('2d');
+  if (ctxT) {
+    new Chart(ctxT, {
+      type: 'doughnut',
+      data: {
+        labels: ['Completed', 'Pending'],
+        datasets: [{
+          data: [
+            tasks.filter(t => t.completed).length,
+            tasks.filter(t => !t.completed).length
+          ],
+          backgroundColor: ['rgba(0, 255, 136, 0.8)', 'rgba(255, 107, 107, 0.6)'],
+          borderColor: ['#00ff88', '#ff6b6b'],
+          borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#fff' } }
+        }
+      }
+    });
+  }
+}
+
+function updateProfileStats() {
+  const habitEl = document.getElementById('profileHabits');
+  const taskEl = document.getElementById('profileTasks');
+  const streakEl = document.getElementById('profileStreak');
+  
+  if (habitEl) habitEl.textContent = stats.totalHabitsCompleted;
+  if (taskEl) taskEl.textContent = stats.totalTasksCompleted;
+  if (streakEl) streakEl.textContent = stats.longestStreak;
+}
+
+// Initialize
+loadSection('dashboard');
+</script>
+</body>
+</html>
